@@ -1,7 +1,14 @@
 self.addEventListener('install', event => {
     event.waitUntil(
         caches.open('financeflow-v2').then(cache =>
-            cache.addAll(['/', '/login', '/manifest.webmanifest'])
+            cache.addAll([
+                '/',
+                '/login',
+                '/manifest.webmanifest',
+                '/icons/icon-192.png',
+                '/icons/icon-512.png',
+                '/icons/icon-maskable-512.png',
+            ])
         ).then(() => self.skipWaiting())
     );
 });
