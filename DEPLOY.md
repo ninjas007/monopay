@@ -169,7 +169,11 @@ CREATE DATABASE financeflow
 CREATE USER 'financeflow'@'127.0.0.1'
   IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_AMAN';
 
+CREATE USER 'financeflow'@'localhost'
+  IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_AMAN';
+
 GRANT ALL PRIVILEGES ON financeflow.* TO 'financeflow'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON financeflow.* TO 'financeflow'@'localhost';
 FLUSH PRIVILEGES;
 EXIT;
 ```
@@ -555,6 +559,48 @@ Periksa kembali `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASS
 ```bash
 php artisan optimize:clear
 php artisan config:cache
+```
+
+Jika pesan error menyebut `Access denied for user 'financeflow'@'localhost'`, buat akun untuk `localhost` dan `127.0.0.1`:
+
+```bash
+sudo mysql
+```
+
+```sql
+CREATE USER IF NOT EXISTS 'financeflow'@'localhost'
+  IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_AMAN';
+
+CREATE USER IF NOT EXISTS 'financeflow'@'127.0.0.1'
+  IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_AMAN';
+
+ALTER USER 'financeflow'@'localhost'
+  IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_AMAN';
+
+ALTER USER 'financeflow'@'127.0.0.1'
+  IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_AMAN';
+
+GRANT ALL PRIVILEGES ON financeflow.* TO 'financeflow'@'localhost';
+GRANT ALL PRIVILEGES ON financeflow.* TO 'financeflow'@'127.0.0.1';
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+Periksa akun dan hak akses yang dipakai:
+
+```bash
+sudo mysql -e "SELECT User, Host FROM mysql.user WHERE User='financeflow';"
+mysql -h 127.0.0.1 -u financeflow -p financeflow -e "SELECT 1;"
+```
+
+Kemudian jalankan ulang migration dan cache:
+
+```bash
+php artisan migrate --force
+php artisan optimize:clear
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
 ```
 
 Untuk penggunaan SQLite sebagai alternatif:
