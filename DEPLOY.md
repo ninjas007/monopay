@@ -18,7 +18,7 @@ Contoh:
 - Domain: `jualanfile.com`
 - Direktori aplikasi: `/var/www/keuangan`
 - Pengguna aplikasi: `www-data`
-- Pengguna SSH: `deploy`
+- Pengguna SSH: `ubuntu`
 
 ## 2. Siapkan VPS
 
@@ -67,7 +67,7 @@ Buat direktori dan clone repository:
 
 ```bash
 sudo mkdir -p /var/www/keuangan
-sudo chown deploy:www-data /var/www/keuangan
+sudo chown ubuntu:www-data /var/www/keuangan
 
 git clone <URL_REPOSITORY> /var/www/keuangan
 cd /var/www/keuangan
@@ -174,7 +174,7 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-sudo chown -R deploy:www-data storage bootstrap/cache database
+sudo chown -R ubuntu:www-data storage bootstrap/cache database
 sudo chmod -R ug+rwX storage bootstrap/cache database
 sudo chmod 664 database/database.sqlite
 ```
@@ -449,7 +449,7 @@ Pemulihan database:
 ```bash
 php artisan down
 cp /var/backups/financeflow/database-TANGGAL.sqlite database/database.sqlite
-sudo chown deploy:www-data database/database.sqlite
+sudo chown ubuntu:www-data database/database.sqlite
 chmod 664 database/database.sqlite
 php artisan up
 ```
@@ -479,7 +479,7 @@ Masalah izin file:
 
 ```bash
 cd /var/www/keuangan
-sudo chown -R deploy:www-data storage bootstrap/cache database
+sudo chown -R ubuntu:www-data storage bootstrap/cache database
 sudo chmod -R ug+rwX storage bootstrap/cache database
 ```
 
@@ -494,7 +494,7 @@ Masalah `500` pada SQLite:
 
 ```bash
 touch database/database.sqlite
-sudo chown deploy:www-data database/database.sqlite
+sudo chown ubuntu:www-data database/database.sqlite
 chmod 664 database/database.sqlite
 php artisan migrate --force
 ```
