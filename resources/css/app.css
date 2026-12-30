@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+@theme { --color-ink: #17231d; --color-mint: #4e9f75; --color-mint-soft: #eaf6ee; --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; }
+@layer base {
+    body { @apply bg-[#f5f8f6] text-ink; font-size: 0.9375rem; }
+    button, input, select, textarea { font-size: 0.875rem; }
+}
+
+@layer components {
+    .compact-ui button, .compact-ui a { line-height: 1.25rem; }
+    body .text-5xl { font-size: 2.75rem; line-height: 1.05; }
+    body .text-4xl { font-size: 2.25rem; line-height: 1.1; }
+    body .text-3xl { font-size: 1.75rem; line-height: 1.15; }
+    body .text-2xl { font-size: 1.375rem; line-height: 1.25; }
+}
