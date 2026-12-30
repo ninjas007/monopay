@@ -1,6 +1,6 @@
 # Panduan Deploy FinanceFlow di VPS
 
-Dokumen ini menjelaskan deployment Laravel 11 pada VPS Ubuntu 22.04/24.04 menggunakan Nginx, PHP-FPM, SQLite, dan HTTPS.
+Dokumen ini menjelaskan deployment Laravel 11 pada VPS Ubuntu 22.04/24.04 menggunakan Nginx, PHP-FPM, MySQL, dan HTTPS. Panduan SQLite tetap dicantumkan sebagai alternatif.
 
 ## 1. Persyaratan VPS
 
@@ -27,13 +27,14 @@ Masuk ke VPS, lalu install paket dasar:
 ```bash
 sudo apt update
 sudo apt upgrade -y
-sudo apt install -y curl git unzip nginx sqlite3 certbot python3-certbot-nginx
+sudo apt install -y curl git unzip nginx sqlite3 certbot python3-certbot-nginx \
+  mysql-server
 
 sudo apt install -y software-properties-common
 sudo add-apt-repository -y ppa:ondrej/php
 sudo apt update
 sudo apt install -y php8.3 php8.3-cli php8.3-fpm php8.3-mbstring \
-  php8.3-xml php8.3-curl php8.3-sqlite3 php8.3-intl php8.3-bcmath \
+  php8.3-xml php8.3-curl php8.3-mysql php8.3-sqlite3 php8.3-intl php8.3-bcmath \
   php8.3-zip
 ```
 
@@ -109,7 +110,12 @@ APP_URL=https://jualanfile.com
 LOG_CHANNEL=stack
 LOG_LEVEL=error
 
-DB_CONNECTION=sqlite
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=financeflow
+DB_USERNAME=financeflow
+DB_PASSWORD="GANTI_DENGAN_PASSWORD_AMAN"
 
 SESSION_DRIVER=database
 CACHE_STORE=database
@@ -137,15 +143,51 @@ php artisan key:generate
 
 `APP_URL` harus memakai domain produksi dan protocol `https`.
 
-## 6. Siapkan Database SQLite
+## 6. Siapkan Database MySQL
 
-Aplikasi ini menggunakan SQLite sebagai database bawaan:
+Pastikan MySQL aktif:
+
+```bash
+sudo systemctl enable --now mysql
+sudo systemctl status mysql
+sudo mysql_secure_installation
+```
+
+Masuk ke MySQL:
+
+```bash
+sudo mysql
+```
+
+Buat database dan pengguna khusus aplikasi. Ganti `GANTI_DENGAN_PASSWORD_AMAN` dengan password yang kuat:
+
+```sql
+CREATE DATABASE financeflow
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+CREATE USER 'financeflow'@'127.0.0.1'
+  IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_AMAN';
+
+GRANT ALL PRIVILEGES ON financeflow.* TO 'financeflow'@'127.0.0.1';
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+Jalankan migration Laravel:
 
 ```bash
 cd /var/www/keuangan
-
-touch database/database.sqlite
 php artisan migrate --force
+```
+
+Pastikan `.env` menggunakan nilai yang sama dengan database dan user MySQL di atas.
+
+Uji koneksi database:
+
+```bash
+php artisan db:show
+php artisan migrate:status
 ```
 
 Opsional, buat akun demo:
@@ -161,7 +203,7 @@ Data demo default:
 
 **Wajib ubah atau hapus akun demo sebelum aplikasi dipakai secara publik.**
 
-Untuk mysql atau PostgreSQL, ubah `DB_CONNECTION` beserta variabel `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD`, lalu jalankan migration.
+Untuk PostgreSQL atau SQLite, ubah `DB_CONNECTION` beserta variabel database yang relevan. Untuk SQLite, gunakan `DB_CONNECTION=sqlite` dan pilih `touch database/database.sqlite` sebagai pengganti langkah MySQL di atas.
 
 ## 7. Siapkan Cache dan Izin File
 
@@ -176,7 +218,6 @@ php artisan view:cache
 
 sudo chown -R ubuntu:www-data storage bootstrap/cache database
 sudo chmod -R ug+rwX storage bootstrap/cache database
-sudo chmod 664 database/database.sqlite
 ```
 
 Pastikan direktori `storage/framework` dapat ditulis oleh `www-data` dan proses deployment tetap memiliki hak tulis:
@@ -423,36 +464,46 @@ php artisan down
 php artisan up
 ```
 
-## 16. Backup dan Pemulihan SQLite
+## 16. Backup dan Pemulihan MySQL
 
-Backup database dan file storage:
+Backup database MySQL dan file storage:
 
 ```bash
 sudo mkdir -p /var/backups/financeflow
 
-sudo sqlite3 /var/www/keuangan/database/database.sqlite \
-  ".backup '/var/backups/financeflow/database-$(date +%F-%H%M%S).sqlite'"
+sudo mysqldump financeflow > \
+  "/var/backups/financeflow/database-$(date +%F-%H%M%S).sql"
 
 sudo tar -czf "/var/backups/financeflow/storage-$(date +%F-%H%M%S).tar.gz" \
   -C /var/www/keuangan storage
 ```
 
+Karena perintah `sudo mysqldump` dijalankan sebagai root, MySQL juga harus mengizinkan root melalui socket. Pengaturan normal Ubuntu sudah melakukannya.
+
 Tambahkan cron harian sebagai contoh:
 
+```bash
+sudo crontab -e
+```
+
 ```cron
-0 2 * * * sqlite3 /var/www/keuangan/database/database.sqlite ".backup '/var/backups/financeflow/database-$(date +\\%F).sqlite'"
-0 3 * * * tar -czf "/var/backups/financeflow/storage-$(date +\\%F).tar.gz" -C /var/www/keuangan storage
+0 2 * * * mysqldump financeflow > "/var/backups/financeflow/database-$(date +\%F).sql"
+0 3 * * * tar -czf "/var/backups/financeflow/storage-$(date +\%F).tar.gz" -C /var/www/keuangan storage
 ```
 
 Pemulihan database:
 
 ```bash
+cd /var/www/keuangan
 php artisan down
-cp /var/backups/financeflow/database-TANGGAL.sqlite database/database.sqlite
-sudo chown ubuntu:www-data database/database.sqlite
-chmod 664 database/database.sqlite
+
+sudo mysql financeflow < /var/backups/financeflow/database-TANGGAL.sql
+
+php artisan migrate --force
 php artisan up
 ```
+
+Untuk penggunaan SQLite sebagai alternatif, backup file `database/database.sqlite` dengan `sqlite3 .backup` dan jangan jalankan backup MySQL.
 
 ## 17. Log dan Troubleshooting
 
@@ -490,7 +541,23 @@ php artisan optimize:clear
 php artisan config:cache
 ```
 
-Masalah `500` pada SQLite:
+Masalah `500` atau error koneksi MySQL:
+
+```bash
+sudo systemctl status mysql
+php -m | grep -i mysql
+php artisan db:show
+php artisan migrate:status
+```
+
+Periksa kembali `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, dan `DB_PASSWORD` di `.env`, lalu:
+
+```bash
+php artisan optimize:clear
+php artisan config:cache
+```
+
+Untuk penggunaan SQLite sebagai alternatif:
 
 ```bash
 touch database/database.sqlite
@@ -522,6 +589,10 @@ Masalah permission / CSRF saat HTTPS:
 - [ ] `APP_DEBUG=false`
 - [ ] `APP_KEY` sudah dibuat
 - [ ] `APP_URL` memakai domain HTTPS
+- [ ] MySQL aktif dan database `financeflow` sudah dibuat
+- [ ] User database MySQL hanya memiliki akses ke database aplikasi
+- [ ] `DB_CONNECTION=mysql` dan kredensial `.env` sudah benar
+- [ ] Ekstensi `php8.3-mysql` sudah terpasang
 - [ ] Database backup sudah tersedia
 - [ ] Migration sudah dijalankan
 - [ ] Permission `storage`, `bootstrap/cache`, dan `database` benar
