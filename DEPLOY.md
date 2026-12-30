@@ -178,6 +178,97 @@ FLUSH PRIVILEGES;
 EXIT;
 ```
 
+### Membuka MySQL untuk akses dari luar
+
+Akses MySQL lewat port `3306` berisiko jika dibuka untuk semua alamat. Untuk aplikasi Laravel ini, sebaiknya tetap gunakan koneksi MySQL lokal dengan `DB_HOST=127.0.0.1`. Buka port publik hanya jika benar-benar membutuhkan phpMyAdmin, aplikasi admin, atau klien database dari jaringan lain.
+
+Gunakan IP statis klien, bukan wildcard `%`, jika memungkinkan. Contoh IP klien adalah `203.0.113.10`; ganti dengan IP publik komputer yang akan mengakses database.
+
+Edit konfigurasi MySQL:
+
+```bash
+sudo nano /etc/mysql/mysql.conf.d/mysqld.cnf
+```
+
+Temukan dan ubah:
+
+```ini
+bind-address = 0.0.0.0
+mysqlx-bind-address = 127.0.0.1
+```
+
+Buat akun khusus akses remote untuk satu IP:
+
+```bash
+sudo mysql
+```
+
+```sql
+CREATE USER IF NOT EXISTS 'financeflow_remote'
+  @'203.0.113.10'
+  IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_REMOTE_AMAN';
+
+GRANT ALL PRIVILEGES ON financeflow.*
+  TO 'financeflow_remote'@'203.0.113.10';
+
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+Jika IP klien berubah-ubah atau tidak diketahui, gunakan `%` hanya sementara dan segera batasi kembali:
+
+```sql
+CREATE USER IF NOT EXISTS 'financeflow_remote'
+  @'%'
+  IDENTIFIED BY 'GANTI_DENGAN_PASSWORD_REMOTE_AMAN';
+
+GRANT ALL PRIVILEGES ON financeflow.*
+  TO 'financeflow_remote'@'%';
+
+FLUSH PRIVILEGES;
+EXIT;
+```
+
+Buka port `3306` pada firewall hanya untuk IP klien:
+
+```bash
+sudo ufw allow from 203.0.113.10 to any port 3306 proto tcp
+sudo ufw status numbered
+```
+
+Jika menguji dari lokal, bisa membuka MySQL melalui SSH tunnel agar port `3306` tidak perlu dibuka ke internet:
+
+```bash
+ssh -L 3307:127.0.0.1:3306 ubuntu@SERVER_IP
+```
+
+Pada komputer klien lain, buka koneksi baru ke `127.0.0.1` dengan port `3307`, lalu gunakan akun MySQL lokal:
+
+```bash
+mysql -h 127.0.0.1 -P 3307 -u financeflow -p financeflow
+```
+
+Aktifkan ulang MySQL setelah mengubah bind address:
+
+```bash
+sudo systemctl restart mysql
+sudo systemctl status mysql
+sudo ss -ltnp | grep 3306
+```
+
+Uji dari komputer klien:
+
+```bash
+mysql -h IP_VPS \
+  -P 3306 \
+  -u financeflow_remote \
+  -p \
+  -D financeflow \
+  -e "SELECT 1;"
+```
+
+Jangan gunakan akun `root` dari luar, jangan membuat user dengan `@'%'` untuk produksi jangka panjang, dan jangan membuka `3306` ke `Anywhere` pada firewall atau VPS.
+
 Jalankan migration Laravel:
 
 ```bash
